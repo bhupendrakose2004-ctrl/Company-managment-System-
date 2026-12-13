@@ -1,0 +1,72 @@
+substitutions:
+  _REGION: us-central1
+  _REPO: nexus-ems
+  _CLOUDSQL_INSTANCE: ${PROJECT_ID}:us-central1:nexus-ems-pg
+  _BACKEND_SERVICE: nexus-ems-backend
+  _FRONTEND_SERVICE: nexus-ems-frontend
+  _BACKEND_API_URL: https://nexus-ems-backend-REPLACE.a.run.app/api
+  _FRONTEND_URL: https://nexus-ems-frontend-REPLACE.a.run.app
+
+steps:
+  # 1. Build Backend Image
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${SHORT_SHA}
+      - ./backend
+
+  # 2. Push Backend Image
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${SHORT_SHA}
+
+  # 3. Deploy Backend to Cloud Run connected to Cloud SQL
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_BACKEND_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=8080
+      - --add-cloudsql-instances=${_CLOUDSQL_INSTANCE}
+      - --set-env-vars=NODE_ENV=production,FRONTEND_URL=${_FRONTEND_URL},RUN_MIGRATIONS=true
+      - --set-secrets=DATABASE_URL=EMS_DATABASE_URL:latest,JWT_SECRET=EMS_JWT_SECRET:latest,QR_HMAC_SECRET=EMS_QR_HMAC_SECRET:latest
+
+  # 4. Build Frontend Image
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - NEXT_PUBLIC_API_URL=${_BACKEND_API_URL}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/frontend:${SHORT_SHA}
+      - ./frontend
+
+  # 5. Push Frontend Image
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/frontend:${SHORT_SHA}
+
+  # 6. Deploy Frontend to Cloud Run
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_FRONTEND_SERVICE}
+      - --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/frontend:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --port=3000
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/backend:${SHORT_SHA}
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/frontend:${SHORT_SHA}

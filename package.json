@@ -1,0 +1,17 @@
+{
+  "name": "nexus-ems",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Complete Enterprise Employee Management System with Front/Back ID Cards, PDF Export, and Cryptographic QR Verification",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "build": "npm run build:backend && npm run build:frontend",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "prisma:seed": "npm --prefix backend run prisma:seed",
+    "test:backend": "npm --prefix backend test"
+  }
+}
